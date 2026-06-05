@@ -110,7 +110,12 @@ fn raw_value(cell: &Data) -> CellRawValue {
 pub(crate) fn display_cell(cell: &Data, format: Option<&CellDisplayFormat>) -> String {
     match cell {
         Data::Empty => String::new(),
-        Data::DateTime(value) => display_excel_datetime(*value),
+        Data::DateTime(value) => match format {
+            Some(format) if format.is_datetime() => {
+                format.format_datetime(value.as_f64(), value.to_ymd_hms_milli())
+            }
+            _ => display_excel_datetime(*value),
+        },
         Data::Float(value) => format.map_or_else(
             || display_float(*value),
             |format| format.format_number(*value),
@@ -469,14 +474,45 @@ fn xlsx_style_from_xf(
 }
 
 fn builtin_number_formats() -> HashMap<usize, String> {
+    // The standard ECMA-376 built-in number formats (en-US canonical strings).
+    // ID 0 is `General` and IDs 23-36 are reserved/locale, so both are omitted
+    // and fall through to the unformatted display path.
     [
+        (1, "0"),
+        (2, "0.00"),
+        (3, "#,##0"),
+        (4, "#,##0.00"),
         (5, "$#,##0_);($#,##0)"),
         (6, "$#,##0_);[Red]($#,##0)"),
         (7, "$#,##0.00_);($#,##0.00)"),
         (8, "$#,##0.00_);[Red]($#,##0.00)"),
         (9, "0%"),
         (10, "0.00%"),
+        (11, "0.00E+00"),
+        (12, "# ?/?"),
+        (13, "# ??/??"),
+        (14, "mm-dd-yy"),
+        (15, "d-mmm-yy"),
+        (16, "d-mmm"),
+        (17, "mmm-yy"),
+        (18, "h:mm AM/PM"),
+        (19, "h:mm:ss AM/PM"),
+        (20, "h:mm"),
+        (21, "h:mm:ss"),
+        (22, "m/d/yy h:mm"),
+        (37, "#,##0_);(#,##0)"),
+        (38, "#,##0_);[Red](#,##0)"),
+        (39, "#,##0.00_);(#,##0.00)"),
+        (40, "#,##0.00_);[Red](#,##0.00)"),
+        (41, "_(* #,##0_);_(* (#,##0);_(* \"-\"_);_(@_)"),
+        (42, "_($* #,##0_);_($* (#,##0);_($* \"-\"_);_(@_)"),
+        (43, "_(* #,##0.00_);_(* (#,##0.00);_(* \"-\"??_);_(@_)"),
         (44, "_($* #,##0.00_);_($* (#,##0.00);_($* \"-\"??_);_(@_)"),
+        (45, "mm:ss"),
+        (46, "[h]:mm:ss"),
+        (47, "mmss.0"),
+        (48, "##0.0E+0"),
+        (49, "@"),
     ]
     .into_iter()
     .map(|(id, code)| (id, code.to_owned()))
