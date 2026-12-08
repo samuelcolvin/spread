@@ -1,34 +1,43 @@
 # Repository Guidelines
 
+`CLAUDE.md` is a symlink to this file.
+
 ## Project Structure & Module Organization
 
-This is a small Rust GPUI spreadsheet viewer.
+This is a small Rust GPUI spreadsheet viewer for CSV, Parquet and XLSX files. Editing is not supported.
 
-- `src/main.rs` handles CLI parsing, window startup, and app lifecycle.
-- `src/workbook.rs` loads CSV/XLSX files, parses workbook metadata, formats displayed values, and exposes the in-memory sheet model.
-- `src/view.rs` renders the spreadsheet with GPUI, including headers, cells, scrolling, and scrollbars.
-- `packaging/macos/Info.plist` defines the macOS app bundle metadata and file associations used by Finder.
+- `src/main.rs` handles CLI parsing, the non-GUI `--display` output modes, window startup and app lifecycle.
+- `src/workbook.rs` defines the in-memory sheet model (`WorkbookData`, `SheetData`, `CellData`, the `SheetSource` trait), dispatches loading by file extension in `load_workbook`, formats displayed values, calculates missing formula values, and handles clipboard, search and selection helpers.
+- `src/sources/` holds one loader per format: `csv.rs`, `parquet.rs` and `xlsx.rs`.
+- `src/view.rs` renders the spreadsheet with GPUI, including headers, cells, scrolling, scrollbars, selection and keyboard/mouse input.
+- `build.rs` is the build script.
+- `packaging/macos/` holds `Info.plist` (app bundle metadata and the file associations Finder uses) and the app icons.
 - `scripts/xlsx_inspect.py` is an openpyxl-based reference inspector for comparing XLSX display output.
-- `cloud-usage.xlsx` and `pydantic-by-numbers.xlsx` are local fixture workbooks used by tests and manual verification.
+- `scripts/generate_macos_icons.sh` regenerates the macOS icons from `spread-logo.svg`.
+- `examples/` holds a sample workbook (`construction-business-plan.xlsx`) and the README screenshots.
 
-Unit tests live inline in the Rust modules under `#[cfg(test)]`.
+Unit tests live inline in the Rust modules under `#[cfg(test)]`. Some tests in `workbook.rs` read local fixture workbooks (`cloud-usage.xlsx`, `pydantic-by-numbers.xlsx`) from the repo root; these are not committed, and the tests return early when the file is missing.
 
 ## Build, Test, and Development Commands
 
 - `make help`: list supported Make recipes.
-- `make install`: build the project and install pre-commit hooks.
-- `make install-pkg`: install the CLI binary and `Spread.app` bundle, register it with Launch Services, and set defaults when `duti` is available.
-- `make macos-app`: build and install only the macOS app bundle. Override `APP_DIR=/Applications/Spread.app` if needed.
+- `make install-dev`: build the project and install pre-commit hooks (via `prek`).
+- `make install-cli`: install the `spread` binary with `cargo install`.
+- `make install-macos`: run `install-cli` and `macos-app`.
+- `make macos-app`: build and install only `Spread.app` (default `~/Applications/Spread.app`, override with `APP_DIR=...`) and register it with Launch Services.
+- `make macos-icons`: regenerate the app and document icons.
 - `make format`: run `cargo fmt --all`.
-- `make check`: run `cargo clippy --all-targets -- -D warnings`.
+- `make check` (alias `make lint`): run `cargo clippy --all-targets -- -D warnings`.
 - `make test`: run all Rust unit tests.
-- `cargo run -- pydantic-by-numbers.xlsx`: open a workbook in the GPUI viewer.
-- `cargo run -- --display json pydantic-by-numbers.xlsx`: print the Rust sheet inspection JSON.
-- `uv run scripts/xlsx_inspect.py --json pydantic-by-numbers.xlsx`: print the openpyxl reference JSON.
+- `cargo run -- examples/construction-business-plan.xlsx`: open a workbook in the GPUI viewer.
+- `cargo run -- --display json examples/construction-business-plan.xlsx`: print the Rust sheet inspection JSON. `--display` also accepts `xml`, `table` and `audit`; `--list-sheets` and `--sheet <name or 1-based index>` are also available.
+- `uv run scripts/xlsx_inspect.py --json examples/construction-business-plan.xlsx`: print the openpyxl reference JSON.
+
+On macOS, building needs full Xcode with the Metal toolchain, because `gpui` compiles Metal shaders at build time. The Command Line Tools alone fail with `unable to find utility "metal"`. See the README for setup.
 
 ## Coding Style & Naming Conventions
 
-Use standard Rust formatting via `cargo fmt`. Keep code modular: parsing and formatting belong in `workbook.rs`; rendering and input handling belong in `view.rs`; CLI concerns stay in `main.rs`.
+Use standard Rust formatting via `cargo fmt`. Keep code modular: format-specific parsing belongs in `src/sources/`; the shared sheet model and value formatting belong in `workbook.rs`; rendering and input handling belong in `view.rs`; CLI concerns stay in `main.rs`.
 
 Prefer descriptive snake_case names for functions and variables. Types use UpperCamelCase. Keep comments sparse and only add them when they explain non-obvious behavior or API constraints.
 
@@ -47,10 +56,10 @@ For XLSX display behavior, compare Rust JSON output against the Python reference
 
 ## macOS App Bundle
 
-Finder integration depends on `packaging/macos/Info.plist`. When adding support for a new file format, update all three places together: loader dispatch in `src/workbook.rs`, CLI/user docs, and the app bundle document types in `Info.plist` (`CFBundleTypeExtensions` and `LSItemContentTypes`). Re-run `make install-pkg` after changing app metadata so Launch Services sees the new associations.
+Finder integration depends on `packaging/macos/Info.plist`. When adding support for a new file format, update all of these together: a loader in `src/sources/` plus the extension dispatch in `load_workbook` in `src/workbook.rs`, the README, and the app bundle document types in `Info.plist` (`CFBundleTypeExtensions` and `LSItemContentTypes`). Re-run `make macos-app` after changing app metadata so Launch Services sees the new associations.
 
 ## Commit & Pull Request Guidelines
 
-This repository currently has no commit history, so there is no established commit convention. Use short, imperative commit messages such as `Add percentage formatting` or `Fix horizontal scroll sync`.
+Use short, imperative commit messages such as `Add percentage formatting` or `Fix horizontal scroll sync`.
 
-Pull requests should include a concise description, the files or behavior changed, and verification commands run. Include screenshots or short screen recordings for GPUI rendering or scrolling changes.
+The README says the project does not accept outside PRs; feature requests go through issues. When opening a PR here, include a concise description, the files or behavior changed, and the verification commands run. Include screenshots or short screen recordings for GPUI rendering or scrolling changes.
