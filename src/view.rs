@@ -3144,7 +3144,7 @@ fn summary_metric_value(
     let value = match metric {
         SummaryMetric::Sum => Some(summary.sum),
         SummaryMetric::Mean => {
-            (summary.numeric_cells > 0).then(|| summary.sum / summary.numeric_cells as f64)
+            (summary.numeric_cells > 0).then_some(summary.sum / summary.numeric_cells as f64)
         }
         SummaryMetric::Min => summary.min,
         SummaryMetric::Max => summary.max,
