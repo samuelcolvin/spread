@@ -38,7 +38,7 @@ On macOS, building needs full Xcode with the Metal toolchain, because `gpui` com
 
 ## CI and Releases
 
-`.github/workflows/ci.yml` runs lint, tests on Linux and macOS, and a `build-macos-app` job that runs `make macos-bundle` and uploads `Spread-macos-arm64.zip` as a workflow artifact on every push and PR. When a tag is pushed, the `release` job creates the GitHub release for that tag if it doesn't exist and attaches the zip. The bundle version in `Info.plist` is set from the tag, with a leading `v` stripped.
+`.github/workflows/ci.yml` runs lint, tests on Linux and macOS, and a `build-macos-app` job that runs `make macos-bundle` and uploads `Spread-macos-arm64.zip` as a workflow artifact on every push and PR. When a tag is pushed, `build-macos-app` first fails unless the tag (with or without a leading `v`) matches the `version` in `Cargo.toml`, so bump `Cargo.toml` before tagging. Then the `release` job creates the GitHub release for that tag if it doesn't exist and attaches the zip. The bundle version in `Info.plist` is set from the tag, with a leading `v` stripped.
 
 ## Coding Style & Naming Conventions
 
