@@ -2,6 +2,7 @@
 
 APP_NAME ?= Spread
 APP_DIR ?= $(HOME)/Applications/$(APP_NAME).app
+BUNDLE_DIR ?= target/release/$(APP_NAME).app
 BUNDLE_ID ?= com.samuelcolvin.spread
 LSREGISTER ?= /System/Library/Frameworks/CoreServices.framework/Frameworks/LaunchServices.framework/Support/lsregister
 
@@ -25,13 +26,24 @@ install-macos: install-cli macos-app ## Install the spread CLI and macOS app bun
 macos-icons: ## Generate macOS app and document icons
 	scripts/generate_macos_icons.sh
 
-.PHONY: macos-app
-macos-app: .cargo ## Build and install Spread.app for Finder integration
+.PHONY: macos-bundle
+macos-bundle: .cargo ## Build Spread.app into target/release without installing it
 	cargo build --release --locked
-	install -d "$(APP_DIR)/Contents/MacOS" "$(APP_DIR)/Contents/Resources"
-	install -m 755 target/release/spread "$(APP_DIR)/Contents/MacOS/spread"
-	install -m 644 packaging/macos/Info.plist "$(APP_DIR)/Contents/Info.plist"
-	install -m 644 packaging/macos/Spread.icns "$(APP_DIR)/Contents/Resources/Spread.icns"
+	rm -rf "$(BUNDLE_DIR)"
+	install -d "$(BUNDLE_DIR)/Contents/MacOS" "$(BUNDLE_DIR)/Contents/Resources"
+	install -m 755 target/release/spread "$(BUNDLE_DIR)/Contents/MacOS/spread"
+	install -m 644 packaging/macos/Info.plist "$(BUNDLE_DIR)/Contents/Info.plist"
+	install -m 644 packaging/macos/Spread.icns "$(BUNDLE_DIR)/Contents/Resources/Spread.icns"
+	# ad-hoc sign the whole bundle, the linker only signs the bare executable
+	codesign --force --sign - "$(BUNDLE_DIR)"
+	codesign --verify --strict "$(BUNDLE_DIR)"
+	@echo "Built $(BUNDLE_DIR)"
+
+.PHONY: macos-app
+macos-app: macos-bundle ## Build and install Spread.app for Finder integration
+	rm -rf "$(APP_DIR)"
+	install -d "$(dir $(APP_DIR))"
+	ditto "$(BUNDLE_DIR)" "$(APP_DIR)"
 	@echo "Installed $(APP_DIR)"
 	@echo "Registering Spread.app with macOS Launch Services"
 	"$(LSREGISTER)" -f "$(APP_DIR)"

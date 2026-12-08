@@ -38,6 +38,20 @@ Features:
 
 ## Install
 
+### Download Spread.app
+
+Each [GitHub release](https://github.com/samuelcolvin/spread/releases) includes `Spread-macos-arm64.zip`, a prebuilt `Spread.app` for Apple Silicon Macs. Unzip it and move `Spread.app` to `/Applications` or `~/Applications`.
+
+The app is ad-hoc signed, not notarized, so macOS blocks the first launch. Either allow it under System Settings → Privacy & Security → "Open Anyway", or remove the quarantine flag:
+
+```sh
+xattr -dr com.apple.quarantine /Applications/Spread.app
+```
+
+The `spread` CLI is the executable inside the bundle, at `Spread.app/Contents/MacOS/spread`.
+
+### Build from source
+
 Install the binary locally:
 
 ```sh
@@ -48,7 +62,7 @@ make install-macos
 
 On macOS, this also installs `Spread.app` to `~/Applications`, registers it with Finder, and sets it as the default app for `.xlsx`, `.csv`, and `.parquet` when [`duti`](https://github.com/moretension/duti) is installed. Without `duti`, use Finder's Get Info panel to choose Spread and click "Change All...".
 
-### macOS build requirements
+#### macOS build requirements
 
 `gpui` compiles Metal shaders at build time, so full Xcode (not just the Command Line Tools) is required. If the build fails with `unable to find utility "metal"` or `missing Metal Toolchain`, run:
 
@@ -56,8 +70,8 @@ On macOS, this also installs `Spread.app` to `~/Applications`, registers it with
 2. Launch it once and accept the license, then continue with the Metal Toolchain setup:
 
 ```sh
-sudo xcodebuild -license accept
 sudo xcode-select -s /Applications/Xcode.app/Contents/Developer
+sudo xcodebuild -license accept
 xcodebuild -downloadComponent MetalToolchain   # required on recent macOS even with Xcode installed
 xcrun metal --version                          # verify the toolchain is reachable
 cargo clean && make install-macos

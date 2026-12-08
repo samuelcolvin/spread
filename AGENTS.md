@@ -24,6 +24,7 @@ Unit tests live inline in the Rust modules under `#[cfg(test)]`. Some tests in `
 - `make install-dev`: build the project and install pre-commit hooks (via `prek`).
 - `make install-cli`: install the `spread` binary with `cargo install`.
 - `make install-macos`: run `install-cli` and `macos-app`.
+- `make macos-bundle`: build and ad-hoc sign `Spread.app` into `target/release/Spread.app` without installing it. CI uses this to produce the release asset.
 - `make macos-app`: build and install only `Spread.app` (default `~/Applications/Spread.app`, override with `APP_DIR=...`) and register it with Launch Services.
 - `make macos-icons`: regenerate the app and document icons.
 - `make format`: run `cargo fmt --all`.
@@ -34,6 +35,10 @@ Unit tests live inline in the Rust modules under `#[cfg(test)]`. Some tests in `
 - `uv run scripts/xlsx_inspect.py --json examples/construction-business-plan.xlsx`: print the openpyxl reference JSON.
 
 On macOS, building needs full Xcode with the Metal toolchain, because `gpui` compiles Metal shaders at build time. The Command Line Tools alone fail with `unable to find utility "metal"`. See the README for setup.
+
+## CI and Releases
+
+`.github/workflows/ci.yml` runs lint, tests on Linux and macOS, and a `build-macos-app` job that runs `make macos-bundle` and uploads `Spread-macos-arm64.zip` as a workflow artifact on every push and PR. When a tag is pushed, the `release` job creates the GitHub release for that tag if it doesn't exist and attaches the zip. The bundle version in `Info.plist` is set from the tag, with a leading `v` stripped.
 
 ## Coding Style & Naming Conventions
 
