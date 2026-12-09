@@ -176,7 +176,7 @@ impl ParquetSheetSource {
         self.schema
             .fields()
             .get(col)
-            .map(|field| CellData {
+            .map_or_default(|field| CellData {
                 value: field.name().to_owned(),
                 raw_value: CellRawValue::Text,
                 style: CellStyle {
@@ -185,7 +185,6 @@ impl ParquetSheetSource {
                 },
                 ..Default::default()
             })
-            .unwrap_or_default()
     }
 }
 

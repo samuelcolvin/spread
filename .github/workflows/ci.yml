@@ -72,15 +72,82 @@ jobs:
       - run: rustc --version --verbose
       - run: make test
 
+  build-macos-app:
+    runs-on: macos-latest
+
+    steps:
+      - uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+        with:
+          persist-credentials: false
+
+      - name: check GITHUB_REF matches package version
+        uses: samuelcolvin/check-python-version@17d859ba0a6af9ffcaac5c70608fed36ed33e32a # v5.1
+        if: startsWith(github.ref, 'refs/tags/')
+        with:
+          version_file_path: Cargo.toml
+
+      # no release versioning, see https://github.com/dtolnay/rust-toolchain/issues/180
+      - uses: dtolnay/rust-toolchain@efa25f7f19611383d5b0ccf2d1c8914531636bf9
+        with:
+          toolchain: stable
+
+      # no rust-cache here: this job produces release artifacts
+
+      - name: Set bundle version from tag
+        if: startsWith(github.ref, 'refs/tags/')
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          version="${TAG#v}"
+          plutil -replace CFBundleShortVersionString -string "$version" packaging/macos/Info.plist
+          plutil -replace CFBundleVersion -string "$version" packaging/macos/Info.plist
+
+      - run: make macos-bundle
+
+      - name: Smoke test the bundled binary
+        run: target/release/Spread.app/Contents/MacOS/spread --list-sheets examples/construction-business-plan.xlsx
+
+      - name: Zip Spread.app
+        run: ditto -c -k --keepParent target/release/Spread.app Spread-macos-arm64.zip
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Spread-macos-arm64
+          path: Spread-macos-arm64.zip
+          if-no-files-found: error
+
   # https://github.com/marketplace/actions/alls-green#why used for branch protection checks
   check:
     if: always()
     needs:
       - lint
       - test
+      - build-macos-app
     runs-on: ubuntu-latest
     steps:
       - name: Decide whether the needed jobs succeeded or failed
         uses: re-actors/alls-green@05ac9388f0aebcb5727afa17fcccfecd6f8ec5fe # v1.2.2
         with:
           jobs: ${{ toJSON(needs) }}
+
+  release:
+    if: success() && startsWith(github.ref, 'refs/tags/')
+    needs:
+      - check
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Spread-macos-arm64
+
+      - name: Upload Spread.app to the GitHub release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          gh release view "$TAG" > /dev/null 2>&1 || gh release create "$TAG" --verify-tag --generate-notes
+          gh release upload "$TAG" Spread-macos-arm64.zip --clobber

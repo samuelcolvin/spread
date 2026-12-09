@@ -184,8 +184,7 @@ impl XlsxMetadata {
         self.sheets
             .values()
             .next()
-            .map(|sheet| sheet.cell_style(row, col))
-            .unwrap_or_default()
+            .map_or_default(|sheet| sheet.cell_style(row, col))
     }
 }
 
