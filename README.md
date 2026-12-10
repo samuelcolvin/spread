@@ -40,9 +40,16 @@ Features:
 
 ### Download Spread.app
 
-Each [GitHub release](https://github.com/samuelcolvin/spread/releases) includes `Spread-macos-arm64.zip`, a prebuilt `Spread.app` for Apple Silicon Macs. Unzip it and move `Spread.app` to `/Applications` or `~/Applications`.
+Each [GitHub release](https://github.com/samuelcolvin/spread/releases) includes `Spread-macos-arm64.zip`, a prebuilt `Spread.app` for Apple Silicon Macs. To install the latest release into `~/Applications`, run:
 
-The app is ad-hoc signed, not notarized, so macOS blocks the first launch. Either allow it under System Settings → Privacy & Security → "Open Anyway", or remove the quarantine flag:
+```sh
+mkdir -p ~/Applications && rm -rf ~/Applications/Spread.app && \
+  curl -fsSL https://github.com/samuelcolvin/spread/releases/latest/download/Spread-macos-arm64.zip | ditto -x -k - ~/Applications
+```
+
+The app is ad-hoc signed, not notarized. Browsers mark downloaded files with a quarantine flag, so Gatekeeper refuses to open them. `curl` doesn't add that flag, so the app installed this way opens normally.
+
+If you download the zip in a browser instead, macOS blocks the first launch. Either allow it under System Settings → Privacy & Security → "Open Anyway", or remove the quarantine flag:
 
 ```sh
 xattr -dr com.apple.quarantine /Applications/Spread.app
